@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Collections — Marginalia{% endblock %}
+
+{% block content %}
+
+<!-- ============================================================
+     PAGE HEADER
+============================================================ -->
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-3xl font-bold">Collections</h1>
+    <p class="text-base-content/50 text-sm mt-1">
+      {{ collections | length }}
+      collection{{ 's' if collections | length != 1 else '' }}
+    </p>
+  </div>
+
+  <a href="{{ url_for('add_collection') }}"
+     class="btn btn-primary btn-sm normal-case">
+    + New Collection
+  </a>
+</div>
+
+
+<!-- ============================================================
+     COLLECTIONS GRID
+============================================================ -->
+{% if collections %}
+
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+    {% for col in collections %}
+
+      <div class="card bg-base-200 shadow border border-base-300
+                  hover:border-primary transition-colors duration-200"
+           x-data="{ confirmDelete: false }">
+
+        <div class="card-body p-5">
+
+          <!-- Collection icon + name -->
+          <div class="flex items-start gap-3">
+            <div class="text-3xl flex-shrink-0 mt-0.5">📂</div>
+            <div class="flex-1 min-w-0">
+              <a href="{{ url_for('collection_detail', collection_id=col.id) }}"
+                 class="font-bold text-lg leading-snug hover:text-primary
+                        transition-colors block">
+                {{ col.name }}
+              </a>
+
+              <!-- Book count badge -->
+              <div class="mt-1">
+                <span class="badge badge-outline badge-sm">
+                  {{ col.book_count }} book{{ 's' if col.book_count != 1 else '' }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Description -->
+          {% if col.description %}
+            <p class="text-sm text-base-content/60 mt-2 line-clamp-3">
+              {{ col.description }}
+            </p>
+          {% else %}
+            <p class="text-sm text-base-content/30 mt-2 italic">
+              No description
+            </p>
+          {% endif %}
+
+          <!-- Created date -->
+          <p class="text-xs text-base-content/30 mt-2">
+            Created {{ col.created_at[:10] if col.created_at else '—' }}
+          </p>
+
+          <!-- Actions -->
+          <div class="flex flex-wrap items-center gap-2 mt-3 pt-3
+                      border-t border-base-300">
+
+            <a href="{{ url_for('collection_detail', collection_id=col.id) }}"
+               class="btn btn-primary btn-xs normal-case">
+              View
+            </a>
+
+            <!-- Delete with confirmation -->
+            <div class="ml-auto">
+              <button class="btn btn-ghost btn-xs normal-case text-error"
+                      x-show="!confirmDelete"
+                      @click="confirmDelete = true">
+                Delete
+              </button>
+
+              <div x-show="confirmDelete" x-cloak
+                   class="flex items-center gap-1 flex-wrap">
+                <span class="text-xs text-error font-semibold">
+                  Delete collection?
+                </span>
+                <span class="text-xs text-base-content/40">
+                  (books are kept)
+                </span>
+                <form method="POST"
+                      action="{{ url_for('delete_collection', collection_id=col.id) }}"
+                      class="inline">
+                  <button type="submit"
+                          class="btn btn-error btn-xs normal-case">
+                    Yes
+                  </button>
+                </form>
+                <button class="btn btn-ghost btn-xs normal-case"
+                        @click="confirmDelete = false">
+                  Cancel
+                </button>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+      </div><!-- /card -->
+
+    {% endfor %}
+  </div><!-- /grid -->
+
+
+{% else %}
+<!-- ============================================================
+     EMPTY STATE
+============================================================ -->
+  <div class="text-center py-20 text-base-content/40">
+    <div class="text-6xl mb-4">📂</div>
+    <h3 class="text-xl font-semibold mb-2">No collections yet</h3>
+    <p class="mb-6">
+      Collections let you group books together — by theme, reading list,
+      course, or any other way that makes sense to you.
+    </p>
+    <div class="flex justify-center gap-3 flex-wrap">
+      <a href="{{ url_for('add_collection') }}"
+         class="btn btn-primary normal-case">
+        + Create your first collection
+      </a>
+      <a href="{{ url_for('books') }}"
+         class="btn btn-outline normal-case">
+        Browse books
+      </a>
+    </div>
+  </div>
+{% endif %}
+
+{% endblock %}

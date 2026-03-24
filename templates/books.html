@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+{% block title %}Books — Marginalia{% endblock %}
+
+{% block content %}
+
+<!-- ============================================================
+     PAGE HEADER
+============================================================ -->
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-3xl font-bold">Books</h1>
+    <p class="text-base-content/50 text-sm mt-1">
+      {{ books | length }} book{{ 's' if books | length != 1 else '' }}
+      {% if status_filter %}
+        — filtered by
+        <span class="badge badge-outline badge-sm">{{ status_filter }}</span>
+      {% endif %}
+    </p>
+  </div>
+
+  <div class="flex gap-2 flex-wrap">
+    <a href="{{ url_for('add_book') }}"
+       class="btn btn-primary btn-sm normal-case">
+      + Add Book
+    </a>
+    <a href="{{ url_for('import_page') }}"
+       class="btn btn-outline btn-sm normal-case">
+      Import
+    </a>
+  </div>
+</div>
+
+
+<!-- ============================================================
+     STATUS FILTER BAR
+============================================================ -->
+<div class="flex flex-wrap gap-2 mb-6">
+  <a href="{{ url_for('books') }}"
+     class="btn btn-sm normal-case
+            {% if not status_filter %}btn-primary{% else %}btn-ghost{% endif %}">
+    All
+  </a>
+  {% for status in ['Finished', 'Reading', 'Want to Read'] %}
+    <a href="{{ url_for('books', status=status) }}"
+       class="btn btn-sm normal-case
+              {% if status_filter == status %}btn-primary{% else %}btn-ghost{% endif %}">
+      {% if status == 'Finished' %}
+        ✅ Finished
+      {% elif status == 'Reading' %}
+        📖 Reading
+      {% else %}
+        🔖 Want to Read
+      {% endif %}
+    </a>
+  {% endfor %}
+</div>
+
+
+<!-- ============================================================
+     BOOKS GRID
+============================================================ -->
+{% if books %}
+
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+    {% for book in books %}
+
+      <div class="card bg-base-200 shadow border border-base-300 hover:border-primary
+                  transition-colors duration-200"
+           x-data="{ confirmDelete: false }">
+
+        <div class="card-body p-4">
+
+          <!-- Cover image + title row -->
+          <div class="flex gap-3">
+
+            <!-- Cover thumbnail -->
+            {% if book.cover_url %}
+              <a href="{{ url_for('book_detail', book_id=book.id) }}" class="flex-shrink-0">
+                <img src="{{ book.cover_url }}"
+                     alt="Cover of {{ book.title }}"
+                     class="w-14 h-20 object-cover rounded shadow"
+                     onerror="this.style.display='none'" />
+              </a>
+            {% else %}
+              <a href="{{ url_for('book_detail', book_id=book.id) }}"
+                 class="flex-shrink-0 w-14 h-20 bg-base-300 rounded shadow
+                        flex items-center justify-center text-2xl">
+                📖
+              </a>
+            {% endif %}
+
+            <!-- Title, author, badges -->
+            <div class="flex-1 min-w-0">
+              <a href="{{ url_for('book_detail', book_id=book.id) }}"
+                 class="font-bold text-base leading-snug hover:text-primary
+                        transition-colors line-clamp-2 block">
+                {{ book.title }}
+              </a>
+              <p class="text-sm text-base-content/60 mt-0.5 truncate">{{ book.author }}</p>
+
+              <!-- Status badge -->
+              <div class="mt-2">
+                {% if book.status == 'Finished' %}
+                  <span class="badge badge-success badge-sm">✅ Finished</span>
+                {% elif book.status == 'Reading' %}
+                  <span class="badge badge-warning badge-sm">📖 Reading</span>
+                {% else %}
+                  <span class="badge badge-ghost badge-sm">🔖 Want to Read</span>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+
+          <!-- Genre / Category chips -->
+          {% if book.genre or book.category %}
+            <div class="flex flex-wrap gap-1 mt-2">
+              {% if book.genre %}
+                <span class="badge badge-outline badge-xs">{{ book.genre }}</span>
+              {% endif %}
+              {% if book.category %}
+                <span class="badge badge-outline badge-xs">{{ book.category }}</span>
+              {% endif %}
+            </div>
+          {% endif %}
+
+          <!-- Highlight / note counts -->
+          <div class="flex gap-4 mt-3 text-sm text-base-content/60">
+            <span class="flex items-center gap-1">
+              <span>🖊️</span>
+              <span>{{ book.highlight_count or 0 }} highlight{{ 's' if (book.highlight_count or 0) != 1 else '' }}</span>
+            </span>
+            {% if book.note_count and book.note_count > 0 %}
+              <span class="flex items-center gap-1">
+                <span>💭</span>
+                <span>{{ book.note_count }} note{{ 's' if book.note_count != 1 else '' }}</span>
+              </span>
+            {% endif %}
+          </div>
+
+          <!-- Actions row -->
+          <div class="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-base-300">
+
+            <a href="{{ url_for('book_detail', book_id=book.id) }}"
+               class="btn btn-primary btn-xs normal-case">
+              View
+            </a>
+            <a href="{{ url_for('add_highlight') }}?book_id={{ book.id }}"
+               class="btn btn-ghost btn-xs normal-case">
+              + Highlight
+            </a>
+            <a href="{{ url_for('edit_book', book_id=book.id) }}"
+               class="btn btn-ghost btn-xs normal-case">
+              Edit
+            </a>
+            {% if not book.cover_url %}
+              <a href="{{ url_for('book_cover_search', book_id=book.id) }}"
+                 class="btn btn-ghost btn-xs normal-case">
+                Find Cover
+              </a>
+            {% endif %}
+
+            <!-- Delete with confirmation -->
+            <div class="ml-auto">
+              <button class="btn btn-ghost btn-xs normal-case text-error"
+                      x-show="!confirmDelete"
+                      @click="confirmDelete = true">
+                Delete
+              </button>
+
+              <div x-show="confirmDelete" x-cloak class="flex items-center gap-1">
+                <span class="text-xs text-error font-semibold">Delete book + all highlights?</span>
+                <form method="POST"
+                      action="{{ url_for('delete_book', book_id=book.id) }}"
+                      class="inline">
+                  <button type="submit"
+                          class="btn btn-error btn-xs normal-case">
+                    Yes
+                  </button>
+                </form>
+                <button class="btn btn-ghost btn-xs normal-case"
+                        @click="confirmDelete = false">
+                  Cancel
+                </button>
+              </div>
+            </div>
+
+          </div>
+
+        </div><!-- /card-body -->
+      </div><!-- /card -->
+
+    {% endfor %}
+  </div><!-- /grid -->
+
+
+{% else %}
+<!-- ============================================================
+     EMPTY STATE
+============================================================ -->
+  <div class="text-center py-20 text-base-content/40">
+    <div class="text-6xl mb-4">📚</div>
+
+    {% if status_filter %}
+      <h3 class="text-xl font-semibold mb-2">
+        No books with status "{{ status_filter }}"
+      </h3>
+      <p class="mb-6">Try a different filter or add a new book.</p>
+      <div class="flex justify-center gap-3 flex-wrap">
+        <a href="{{ url_for('books') }}"
+           class="btn btn-outline btn-sm normal-case">
+          Clear filter
+        </a>
+        <a href="{{ url_for('add_book') }}"
+           class="btn btn-primary btn-sm normal-case">
+          + Add Book
+        </a>
+      </div>
+
+    {% else %}
+      <h3 class="text-xl font-semibold mb-2">No books yet</h3>
+      <p class="mb-6">
+        Import highlights from Obsidian or KoReader, or add your first book manually.
+      </p>
+      <div class="flex justify-center gap-3 flex-wrap">
+        <a href="{{ url_for('import_page') }}"
+           class="btn btn-primary normal-case">
+          Import highlights
+        </a>
+        <a href="{{ url_for('add_book') }}"
+           class="btn btn-outline normal-case">
+          + Add Book manually
+        </a>
+      </div>
+    {% endif %}
+
+  </div>
+{% endif %}
+
+{% endblock %}

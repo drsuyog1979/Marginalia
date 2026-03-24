@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+
+venv/
+.venv/
+
+*.db
+*.db.*
+
+*.zip
+*.json
+
+app.py.save
+
+.DS_Store

@@ -1,0 +1,474 @@
+{% extends "base.html" %}
+{% block title %}Annotated Highlights — Marginalia{% endblock %}
+
+{% block content %}
+
+<!-- ============================================================
+     PAGE HEADER
+============================================================ -->
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-3xl font-bold">Annotated Highlights</h1>
+    <p class="text-base-content/50 text-sm mt-1">
+      Every highlight where you've added a personal note
+      {% set total = namespace(n=0) %}
+      {% for key, items in grouped.items() %}
+        {% set total.n = total.n + items | length %}
+      {% endfor %}
+      — {{ total.n }} note{{ 's' if total.n != 1 else '' }}
+      across {{ grouped | length }} book{{ 's' if grouped | length != 1 else '' }}
+    </p>
+  </div>
+
+  <div class="flex gap-2">
+    <a href="{{ url_for('search', notes_only=1) }}"
+       class="btn btn-outline btn-sm normal-case">
+      🔍 Search annotated
+    </a>
+  </div>
+</div>
+
+
+<!-- ============================================================
+     GROUPED BY BOOK
+============================================================ -->
+{% if grouped %}
+
+  <div class="space-y-10">
+    {% for (book_id, book_title, author), items in grouped.items() %}
+
+      <!-- Book section header -->
+      <section>
+        <div class="flex items-center gap-3 mb-4 pb-2 border-b border-base-300">
+          <div class="flex-1 min-w-0">
+            <a href="{{ url_for('book_detail', book_id=book_id) }}"
+               class="text-xl font-bold hover:text-primary transition-colors">
+              {{ book_title }}
+            </a>
+            <p class="text-sm text-base-content/50 mt-0.5">{{ author }}</p>
+          </div>
+          <span class="badge badge-outline flex-shrink-0">
+            {{ items | length }} note{{ 's' if items | length != 1 else '' }}
+          </span>
+        </div>
+
+        <!-- Highlights with notes -->
+        <div class="space-y-4">
+          {% for item in items %}
+            {% set h = item.highlight %}
+            {% set tags = item.tags %}
+
+            <div class="card bg-base-200 shadow border border-base-300"
+                 id="highlight-{{ h.id }}"
+                 x-data="{
+                   expanded: false,
+                   editing: false,
+                   note: `{{ (h.note or '') | replace('`', '') | replace('\n', ' ') }}`,
+                   saving: false,
+                   showLinkModal: false,
+                   linkQuery: '',
+                   linkResults: [],
+                   linkSearchTimer: null,
+                   selectedTarget: null,
+                   linkNote: '',
+                   linkSaving: false,
+                   linkError: '',
+                   existingLinks: [],
+
+                   async saveNote() {
+                     this.saving = true;
+                     const resp = await fetch('/highlights/{{ h.id }}/note', {
+                       method: 'POST',
+                       headers: { 'Content-Type': 'application/json' },
+                       body: JSON.stringify({ note: this.note })
+                     });
+                     const data = await resp.json();
+                     if (data.success) {
+                       this.note = data.note || '';
+                       this.editing = false;
+                     }
+                     this.saving = false;
+                   },
+
+                   searchLinks() {
+                     clearTimeout(this.linkSearchTimer);
+                     if (!this.linkQuery.trim()) {
+                       this.linkResults = [];
+                       return;
+                     }
+                     this.linkSearchTimer = setTimeout(async () => {
+                       const resp = await fetch(
+                         '/highlights/{{ h.id }}/link_search?q=' +
+                         encodeURIComponent(this.linkQuery)
+                       );
+                       this.linkResults = await resp.json();
+                     }, 300);
+                   },
+
+                   selectTarget(result) {
+                     this.selectedTarget = result;
+                     this.linkQuery = result.book_title + ' — ' + result.text.substring(0, 60);
+                     this.linkResults = [];
+                   },
+
+                   async createLink() {
+                     if (!this.selectedTarget) {
+                       this.linkError = 'Please select a highlight first.';
+                       return;
+                     }
+                     this.linkSaving = true;
+                     this.linkError = '';
+                     const resp = await fetch('/highlights/{{ h.id }}/link', {
+                       method: 'POST',
+                       headers: { 'Content-Type': 'application/json' },
+                       body: JSON.stringify({
+                         target_highlight_id: this.selectedTarget.id,
+                         link_note: this.linkNote
+                       })
+                     });
+                     const data = await resp.json();
+                     if (data.success) {
+                       this.existingLinks.push({
+                         link_id: data.link_id,
+                         other_id: this.selectedTarget.id,
+                         other_text: this.selectedTarget.text,
+                         other_book_title: this.selectedTarget.book_title,
+                         link_note: this.linkNote
+                       });
+                       this.selectedTarget = null;
+                       this.linkQuery = '';
+                       this.linkNote = '';
+                     } else {
+                       this.linkError = data.error || 'Could not create link.';
+                     }
+                     this.linkSaving = false;
+                   },
+
+                   async removeLink(linkId, index) {
+                     const resp = await fetch('/highlight_links/' + linkId + '/delete', {
+                       method: 'POST'
+                     });
+                     const data = await resp.json();
+                     if (data.success) {
+                       this.existingLinks.splice(index, 1);
+                     }
+                   }
+                 }">
+
+              <div class="card-body p-4">
+
+                <!-- Highlight text -->
+                <div>
+                  <p class="leading-relaxed"
+                     :class="expanded ? '' : 'line-clamp-4'">
+                    {{ h.text }}
+                  </p>
+                  {% if h.text | length > 300 %}
+                    <button class="text-xs text-primary mt-1 hover:underline"
+                            @click="expanded = !expanded"
+                            x-text="expanded ? 'Show less' : 'Read more'">
+                    </button>
+                  {% endif %}
+                </div>
+
+                <!-- Chapter / page -->
+                {% if h.chapter or h.page_number %}
+                  <p class="text-xs text-base-content/50 mt-1">
+                    {% if h.chapter %}{{ h.chapter }}{% endif %}
+                    {% if h.chapter and h.page_number %} · {% endif %}
+                    {% if h.page_number %}p.{{ h.page_number }}{% endif %}
+                  </p>
+                {% endif %}
+
+                <!-- Tags -->
+                {% if tags %}
+                  <div class="flex flex-wrap gap-1 mt-2">
+                    {% for tag in tags %}
+                      <a href="{{ url_for('tag_detail', tag_name=tag.name) }}"
+                         class="badge badge-outline badge-sm hover:badge-primary
+                                transition-colors">
+                        {{ tag.name }}
+                      </a>
+                    {% endfor %}
+                  </div>
+                {% endif %}
+
+                <!-- Note — always present on this page, prominently displayed -->
+                <div class="mt-3">
+                  <template x-if="note && !editing">
+                    <div class="note-block">
+                      <p class="text-sm italic text-base-content/80 leading-relaxed">
+                        <span class="font-semibold not-italic text-primary">💭 My Note:</span>
+                        <span x-text="note"></span>
+                      </p>
+                      <button class="btn btn-ghost btn-xs mt-2 normal-case text-xs"
+                              @click="editing = true">
+                        Edit note
+                      </button>
+                    </div>
+                  </template>
+
+                  <!-- Note was just cleared inline — show add button -->
+                  <template x-if="!note && !editing">
+                    <button class="btn btn-ghost btn-xs normal-case text-xs text-base-content/50"
+                            @click="editing = true">
+                      + Add note
+                    </button>
+                  </template>
+
+                  <template x-if="editing">
+                    <div class="mt-2 space-y-2">
+                      <textarea
+                        class="textarea textarea-bordered w-full text-sm"
+                        rows="4"
+                        placeholder="What does this mean to you?"
+                        x-model="note"
+                      ></textarea>
+                      <div class="flex gap-2 flex-wrap">
+                        <button class="btn btn-primary btn-xs normal-case"
+                                @click="saveNote()"
+                                :disabled="saving">
+                          <span x-show="!saving">Save</span>
+                          <span x-show="saving" x-cloak>
+                            <span class="loading loading-spinner loading-xs"></span>
+                          </span>
+                        </button>
+                        <button class="btn btn-ghost btn-xs normal-case"
+                                @click="editing = false">Cancel</button>
+                        <button class="btn btn-ghost btn-xs normal-case text-error ml-auto"
+                                @click="note = ''; saveNote()">
+                          Clear note
+                        </button>
+                      </div>
+                    </div>
+                  </template>
+                </div>
+
+                <!-- Existing cross-links -->
+                <template x-if="existingLinks.length > 0">
+                  <div class="mt-3 pt-3 border-t border-base-300">
+                    <p class="text-xs text-base-content/50 mb-2 font-semibold
+                              uppercase tracking-wide">
+                      🔗 Linked Highlights
+                    </p>
+                    <div class="space-y-2">
+                      <template x-for="(link, idx) in existingLinks" :key="link.link_id">
+                        <div class="bg-base-300 rounded p-2 text-sm flex items-start gap-2">
+                          <div class="flex-1 min-w-0">
+                            <p class="text-xs text-primary font-semibold truncate"
+                               x-text="link.other_book_title"></p>
+                            <p class="text-xs text-base-content/70 line-clamp-2"
+                               x-text="link.other_text"></p>
+                            <template x-if="link.link_note">
+                              <p class="text-xs text-base-content/50 italic mt-0.5"
+                                 x-text="'— ' + link.link_note"></p>
+                            </template>
+                          </div>
+                          <button class="btn btn-ghost btn-xs text-error flex-shrink-0"
+                                  @click="removeLink(link.link_id, idx)">✕</button>
+                        </div>
+                      </template>
+                    </div>
+                  </div>
+                </template>
+
+                <!-- Card footer -->
+                <div class="flex flex-wrap items-center gap-2 mt-3 pt-3
+                            border-t border-base-300">
+
+                  <a href="{{ url_for('book_detail', book_id=book_id) }}#highlight-{{ h.id }}"
+                     class="btn btn-ghost btn-xs normal-case">
+                    View in book
+                  </a>
+
+                  <a href="{{ url_for('edit_highlight', highlight_id=h.id) }}"
+                     class="btn btn-ghost btn-xs normal-case">
+                    Edit
+                  </a>
+
+                  <div x-data="{ confirmDelete: false }">
+                    <button class="btn btn-ghost btn-xs normal-case text-error"
+                            x-show="!confirmDelete"
+                            @click="confirmDelete = true">Delete</button>
+                    <div x-show="confirmDelete" x-cloak class="flex items-center gap-1">
+                      <span class="text-xs text-error">Sure?</span>
+                      <form method="POST"
+                            action="{{ url_for('delete_highlight', highlight_id=h.id) }}"
+                            class="inline">
+                        <button type="submit"
+                                class="btn btn-error btn-xs normal-case">Yes</button>
+                      </form>
+                      <button class="btn btn-ghost btn-xs normal-case"
+                              @click="confirmDelete = false">Cancel</button>
+                    </div>
+                  </div>
+
+                  <!-- Link button -->
+                  <button class="btn btn-ghost btn-xs normal-case"
+                          @click="showLinkModal = true">
+                    🔗 Link
+                    <template x-if="existingLinks.length > 0">
+                      <span class="badge badge-primary badge-xs ml-1"
+                            x-text="existingLinks.length"></span>
+                    </template>
+                  </button>
+
+                  <span class="text-xs text-base-content/30 ml-auto">
+                    {{ h.created_at[:10] if h.created_at else '' }}
+                  </span>
+
+                </div>
+
+              </div><!-- /card-body -->
+
+
+              <!-- ==============================================
+                   CROSS-LINK MODAL
+              ============================================== -->
+              <div x-show="showLinkModal" x-cloak
+                   class="fixed inset-0 z-50 flex items-center justify-center p-4"
+                   style="background: rgba(0,0,0,0.6);"
+                   @keydown.escape.window="showLinkModal = false">
+
+                <div class="bg-base-200 rounded-box shadow-2xl w-full max-w-lg
+                            border border-base-300"
+                     @click.stop>
+                  <div class="p-5">
+
+                    <div class="flex items-center justify-between mb-4">
+                      <h3 class="font-bold text-lg">🔗 Link Highlights</h3>
+                      <button class="btn btn-ghost btn-sm btn-circle"
+                              @click="showLinkModal = false">✕</button>
+                    </div>
+
+                    <div class="bg-base-300 rounded p-3 mb-4 text-sm italic
+                                text-base-content/70 line-clamp-3">
+                      {{ h.text[:200] }}{% if h.text | length > 200 %}…{% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                      <label class="label label-text text-xs font-semibold mb-1">
+                        Search for another highlight to link:
+                      </label>
+                      <input type="text"
+                             class="input input-bordered w-full input-sm"
+                             placeholder="Type keywords…"
+                             x-model="linkQuery"
+                             @input="searchLinks()" />
+                    </div>
+
+                    <template x-if="linkResults.length > 0">
+                      <div class="bg-base-300 rounded border border-base-content/20
+                                  max-h-48 overflow-y-auto mb-3">
+                        <template x-for="result in linkResults" :key="result.id">
+                          <div class="p-3 hover:bg-base-content/10 cursor-pointer
+                                      border-b border-base-content/10 last:border-0"
+                               @click="selectTarget(result)">
+                            <p class="text-xs font-semibold text-primary"
+                               x-text="result.book_title + ' · ' + result.author"></p>
+                            <p class="text-xs text-base-content/70 line-clamp-2 mt-0.5"
+                               x-text="result.text"></p>
+                          </div>
+                        </template>
+                      </div>
+                    </template>
+
+                    <template x-if="selectedTarget">
+                      <div class="bg-primary/10 border border-primary/30 rounded p-3 mb-3 text-sm">
+                        <p class="text-xs font-semibold text-primary mb-1">Selected:</p>
+                        <p class="text-xs text-base-content/80 line-clamp-2"
+                           x-text="selectedTarget.text"></p>
+                      </div>
+                    </template>
+
+                    <div class="mb-4">
+                      <label class="label label-text text-xs font-semibold mb-1">
+                        Why are these linked?
+                        <span class="font-normal text-base-content/40">(optional)</span>
+                      </label>
+                      <input type="text"
+                             class="input input-bordered w-full input-sm"
+                             placeholder="e.g. Both discuss creative destruction…"
+                             x-model="linkNote" />
+                    </div>
+
+                    <template x-if="linkError">
+                      <p class="text-error text-xs mb-3" x-text="linkError"></p>
+                    </template>
+
+                    <div class="flex gap-2 mb-5">
+                      <button class="btn btn-primary btn-sm normal-case flex-1"
+                              @click="createLink()"
+                              :disabled="linkSaving || !selectedTarget">
+                        <span x-show="!linkSaving">🔗 Link Highlights</span>
+                        <span x-show="linkSaving" x-cloak>
+                          <span class="loading loading-spinner loading-xs"></span> Linking…
+                        </span>
+                      </button>
+                      <button class="btn btn-ghost btn-sm normal-case"
+                              @click="showLinkModal = false">Cancel</button>
+                    </div>
+
+                    <template x-if="existingLinks.length > 0">
+                      <div>
+                        <p class="text-xs font-semibold text-base-content/50
+                                  uppercase tracking-wide mb-2">Existing Links</p>
+                        <div class="space-y-2 max-h-40 overflow-y-auto">
+                          <template x-for="(link, idx) in existingLinks" :key="link.link_id">
+                            <div class="flex items-start gap-2 bg-base-300 rounded p-2">
+                              <div class="flex-1 min-w-0">
+                                <p class="text-xs text-primary font-semibold truncate"
+                                   x-text="link.other_book_title"></p>
+                                <p class="text-xs text-base-content/60 line-clamp-2"
+                                   x-text="link.other_text"></p>
+                                <template x-if="link.link_note">
+                                  <p class="text-xs italic text-base-content/40 mt-0.5"
+                                     x-text="link.link_note"></p>
+                                </template>
+                              </div>
+                              <button class="btn btn-ghost btn-xs text-error flex-shrink-0"
+                                      @click="removeLink(link.link_id, idx)">Remove</button>
+                            </div>
+                          </template>
+                        </div>
+                      </div>
+                    </template>
+
+                  </div>
+                </div>
+              </div><!-- /link modal -->
+
+            </div><!-- /highlight card -->
+          {% endfor %}
+        </div><!-- /highlights for this book -->
+      </section>
+
+    {% endfor %}
+  </div>
+
+
+{% else %}
+<!-- ============================================================
+     EMPTY STATE
+============================================================ -->
+  <div class="text-center py-20 text-base-content/40">
+    <div class="text-6xl mb-4">💭</div>
+    <h3 class="text-xl font-semibold mb-2">No annotated highlights yet</h3>
+    <p class="mb-6">
+      Add a personal note to any highlight to make it appear here.
+      Notes help you capture <em>why</em> a passage matters to you.
+    </p>
+    <div class="flex justify-center gap-3 flex-wrap">
+      <a href="{{ url_for('books') }}"
+         class="btn btn-primary normal-case">
+        Browse books
+      </a>
+      <a href="{{ url_for('search') }}"
+         class="btn btn-outline normal-case">
+        Search highlights
+      </a>
+    </div>
+  </div>
+{% endif %}
+
+{% endblock %}

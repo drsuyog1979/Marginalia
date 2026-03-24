@@ -1,0 +1,257 @@
+{% extends "base.html" %}
+{% block title %}Import — Marginalia{% endblock %}
+
+{% block content %}
+
+<!-- ============================================================
+     PAGE HEADER
+============================================================ -->
+<div class="mb-8">
+  <h1 class="text-3xl font-bold mb-2">Import Highlights</h1>
+  <p class="text-base-content/50">
+    Import your highlights from Obsidian / Readwise exports or KoReader.
+    Duplicates are detected automatically and skipped.
+  </p>
+</div>
+
+
+<!-- ============================================================
+     TWO IMPORT CARDS
+============================================================ -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
+
+  <!-- --------------------------------------------------------
+       CARD 1 — Obsidian / Readwise .md
+  -------------------------------------------------------- -->
+  <div class="card bg-base-200 shadow border border-base-300">
+    <div class="card-body">
+
+      <div class="flex items-center gap-3 mb-2">
+        <span class="text-4xl">📝</span>
+        <div>
+          <h2 class="card-title text-xl">Obsidian / Readwise</h2>
+          <p class="text-xs text-base-content/50">Markdown export (.md file)</p>
+        </div>
+      </div>
+
+      <p class="text-sm text-base-content/60 mb-4">
+        Import from a Readwise export in Obsidian format — or any Markdown file
+        that follows the standard Readwise highlight structure with YAML
+        frontmatter and Kindle location references.
+      </p>
+
+      <!-- What is parsed -->
+      <div class="bg-base-300 rounded-box p-3 mb-4 text-xs text-base-content/50 space-y-1">
+        <p class="font-semibold text-base-content/60 mb-1">What gets imported:</p>
+        <p>✅ Book title (from filename)</p>
+        <p>✅ Author, genre, category (from YAML frontmatter)</p>
+        <p>✅ Cover image URL (from frontmatter)</p>
+        <p>✅ All highlights with Kindle location → page number</p>
+        <p>✅ Personal notes attached to each highlight</p>
+        <p>⏭️ Dataview blocks (skipped)</p>
+        <p>⏭️ Top-level heading sections (skipped)</p>
+      </div>
+
+      <!-- Expected format sample -->
+      <div x-data="{ showFormat: false }">
+        <button class="btn btn-ghost btn-xs normal-case text-base-content/40 mb-3"
+                @click="showFormat = !showFormat">
+          <span x-text="showFormat ? '▲ Hide format' : '▼ Show expected format'"></span>
+        </button>
+        <div x-show="showFormat" x-cloak>
+          <pre class="bg-base-300 rounded p-3 text-xs text-base-content/60
+                      overflow-x-auto whitespace-pre-wrap leading-relaxed mb-3">---
+Authors: Daron Acemoglu
+Genre: Geopolitics
+Category: Business &amp; Economics
+CoverSmallUrl: https://...
+---
+
+## Highlights
+The highlighted passage text — location: [499](kindle://...) ^ref-64563
+
+&gt; [!NOTE]
+&gt; Your personal note here
+
+---</pre>
+        </div>
+      </div>
+
+      <!-- Upload form -->
+      <form method="POST"
+            action="{{ url_for('import_obsidian') }}"
+            enctype="multipart/form-data"
+            class="space-y-3">
+
+        <div class="form-control">
+          <label class="label label-text text-sm font-semibold" for="obsidian_file">
+            Select .md file
+          </label>
+          <input
+            id="obsidian_file"
+            type="file"
+            name="file"
+            accept=".md"
+            class="file-input file-input-bordered w-full file-input-sm"
+            required
+          />
+        </div>
+
+        <button type="submit" class="btn btn-primary w-full normal-case">
+          📤 Upload &amp; Preview
+        </button>
+      </form>
+
+    </div>
+  </div>
+
+
+  <!-- --------------------------------------------------------
+       CARD 2 — KoReader .json
+  -------------------------------------------------------- -->
+  <div class="card bg-base-200 shadow border border-base-300">
+    <div class="card-body">
+
+      <div class="flex items-center gap-3 mb-2">
+        <span class="text-4xl">📱</span>
+        <div>
+          <h2 class="card-title text-xl">KoReader</h2>
+          <p class="text-xs text-base-content/50">JSON export (.json or .zip)</p>
+        </div>
+      </div>
+
+      <p class="text-sm text-base-content/60 mb-4">
+        Import highlights exported from KoReader's built-in export tool.
+        You can upload a single JSON export or a zip of per-book JSON files.
+      </p>
+
+      <!-- What is parsed -->
+      <div class="bg-base-300 rounded-box p-3 mb-4 text-xs text-base-content/50 space-y-1">
+        <p class="font-semibold text-base-content/60 mb-1">What gets imported:</p>
+        <p>✅ Book title and author</p>
+        <p>✅ Highlight text</p>
+        <p>✅ Chapter name (if available)</p>
+        <p>✅ Page number (if available)</p>
+        <p>✅ Personal note (if present)</p>
+        <p>✅ Timestamp → created date</p>
+        <p>✅ Multiple books in one file or zip</p>
+      </div>
+
+      <!-- Expected format sample -->
+      <div x-data="{ showFormat: false }">
+        <button class="btn btn-ghost btn-xs normal-case text-base-content/40 mb-3"
+                @click="showFormat = !showFormat">
+          <span x-text="showFormat ? '▲ Hide format' : '▼ Show expected format'"></span>
+        </button>
+        <div x-show="showFormat" x-cloak>
+          <pre class="bg-base-300 rounded p-3 text-xs text-base-content/60
+                      overflow-x-auto whitespace-pre-wrap leading-relaxed mb-3">{
+  "title": "Why Nations Fail",
+  "author": "Daron Acemoglu",
+  "entries": [
+    {
+      "sort": "highlight",
+      "chapter": "Chapter 3",
+      "text": "The highlighted passage…",
+      "note": "My personal note",
+      "time": 1715765520,
+      "page": 142
+    }
+  ]
+}</pre>
+        </div>
+      </div>
+
+      <!-- Upload form -->
+      <form method="POST"
+            action="{{ url_for('import_koreader') }}"
+            enctype="multipart/form-data"
+            class="space-y-3">
+
+        <div class="form-control">
+          <label class="label label-text text-sm font-semibold" for="koreader_file">
+            Select .json or .zip file
+          </label>
+          <input
+            id="koreader_file"
+            type="file"
+            name="file"
+            accept=".json,.zip"
+            class="file-input file-input-bordered w-full file-input-sm"
+            required
+          />
+        </div>
+
+        <button type="submit" class="btn btn-primary w-full normal-case">
+          📤 Upload &amp; Preview
+        </button>
+      </form>
+
+    </div>
+  </div>
+
+</div>
+
+
+<!-- ============================================================
+     HOW IMPORT WORKS — Info section
+============================================================ -->
+<div class="bg-base-200 rounded-box border border-base-300 p-6 mb-8">
+  <h2 class="text-lg font-bold mb-4">How Import Works</h2>
+
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+
+    <div class="flex gap-3">
+      <span class="text-2xl flex-shrink-0">1️⃣</span>
+      <div>
+        <p class="font-semibold mb-1">Upload your file</p>
+        <p class="text-base-content/50">
+          Select your .md, .json, or KoReader .zip export and click Upload &amp; Preview.
+          Nothing is saved to the database yet.
+        </p>
+      </div>
+    </div>
+
+    <div class="flex gap-3">
+      <span class="text-2xl flex-shrink-0">2️⃣</span>
+      <div>
+        <p class="font-semibold mb-1">Review the preview</p>
+        <p class="text-base-content/50">
+          See what will be imported — book title, author, highlight count,
+          and a sample of the first three highlights.
+        </p>
+      </div>
+    </div>
+
+    <div class="flex gap-3">
+      <span class="text-2xl flex-shrink-0">3️⃣</span>
+      <div>
+        <p class="font-semibold mb-1">Confirm to import</p>
+        <p class="text-base-content/50">
+          Click Confirm to save everything. Duplicates (same book + same
+          highlight text) are automatically skipped.
+        </p>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+
+<!-- ============================================================
+     TIPS
+============================================================ -->
+<div class="alert alert-info shadow">
+  <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 flex-shrink-0" fill="none"
+       viewBox="0 0 24 24" stroke="currentColor">
+    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+          d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20 10 10 0 000-20z"/>
+  </svg>
+  <div class="text-sm">
+    <p class="font-semibold">Already imported a book?</p>
+    <p>Safe to import again — duplicate highlights are detected and skipped.
+       New highlights from updated exports will be added without duplicating existing ones.</p>
+  </div>
+</div>
+
+{% endblock %}

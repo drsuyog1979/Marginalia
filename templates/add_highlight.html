@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% block title %}Add Highlight — Marginalia{% endblock %}
+
+{% block content %}
+
+<!-- Breadcrumb -->
+<div class="text-sm breadcrumbs mb-6 text-base-content/50">
+  <ul>
+    <li><a href="{{ url_for('books') }}" class="hover:text-primary">Books</a></li>
+    {% if selected_book_id %}
+      {% for book in books %}
+        {% if book.id == selected_book_id %}
+          <li>
+            <a href="{{ url_for('book_detail', book_id=book.id) }}"
+               class="hover:text-primary">{{ book.title }}</a>
+          </li>
+        {% endif %}
+      {% endfor %}
+    {% endif %}
+    <li>Add Highlight</li>
+  </ul>
+</div>
+
+<div class="max-w-2xl">
+
+  <h1 class="text-3xl font-bold mb-6">Add Highlight</h1>
+
+  <form method="POST" action="{{ url_for('add_highlight') }}"
+        class="space-y-5">
+
+    <!-- Book selector -->
+    <div class="form-control">
+      <label class="label" for="book_id">
+        <span class="label-text font-semibold">
+          Book <span class="text-error">*</span>
+        </span>
+        <span class="label-text-alt">
+          <a href="{{ url_for('add_book') }}"
+             class="link link-primary text-xs">+ Add new book</a>
+        </span>
+      </label>
+
+      {% if books %}
+        <select id="book_id" name="book_id"
+                class="select select-bordered w-full" required>
+          <option value="" disabled
+                  {% if not selected_book_id %}selected{% endif %}>
+            — Select a book —
+          </option>
+          {% for book in books %}
+            <option value="{{ book.id }}"
+                    {% if book.id == selected_book_id %}selected{% endif %}>
+              {{ book.title }} — {{ book.author }}
+            </option>
+          {% endfor %}
+        </select>
+      {% else %}
+        <div class="alert alert-warning">
+          <span>No books yet.
+            <a href="{{ url_for('add_book') }}"
+               class="link font-semibold">Add a book first</a>
+            before adding highlights.
+          </span>
+        </div>
+        <input type="hidden" name="book_id" value="" />
+      {% endif %}
+    </div>
+
+    <!-- Highlight text -->
+    <div class="form-control">
+      <label class="label" for="text">
+        <span class="label-text font-semibold">
+          Highlight Text <span class="text-error">*</span>
+        </span>
+      </label>
+      <textarea
+        id="text"
+        name="text"
+        class="textarea textarea-bordered w-full text-base leading-relaxed"
+        rows="6"
+        placeholder="Paste or type the passage you want to remember…"
+        required
+        autofocus
+      >{{ form.text or '' }}</textarea>
+    </div>
+
+    <!-- Chapter + Page number (side by side) -->
+    <div class="grid grid-cols-2 gap-4">
+      <div class="form-control">
+        <label class="label" for="chapter">
+          <span class="label-text font-semibold">Chapter</span>
+          <span class="label-text-alt text-base-content/40">optional</span>
+        </label>
+        <input
+          id="chapter"
+          type="text"
+          name="chapter"
+          class="input input-bordered w-full"
+          placeholder="e.g. Chapter 3 — Venice"
+          value="{{ form.chapter or '' }}"
+        />
+      </div>
+
+      <div class="form-control">
+        <label class="label" for="page_number">
+          <span class="label-text font-semibold">Page / Location</span>
+          <span class="label-text-alt text-base-content/40">optional</span>
+        </label>
+        <input
+          id="page_number"
+          type="number"
+          name="page_number"
+          class="input input-bordered w-full"
+          placeholder="e.g. 142"
+          min="1"
+          value="{{ form.page_number or '' }}"
+        />
+      </div>
+    </div>
+
+    <!-- Tags -->
+    <div class="form-control">
+      <label class="label" for="tags">
+        <span class="label-text font-semibold">Tags</span>
+        <span class="label-text-alt text-base-content/40">optional · comma separated</span>
+      </label>
+      <input
+        id="tags"
+        type="text"
+        name="tags"
+        class="input input-bordered w-full"
+        placeholder="e.g. institutions, economics, creative-destruction"
+        value="{{ form.tags or '' }}"
+      />
+      <label class="label">
+        <span class="label-text-alt text-base-content/40">
+          Tags will be created automatically if they don't exist yet.
+        </span>
+      </label>
+    </div>
+
+    <!-- Personal note -->
+    <div class="form-control">
+      <label class="label" for="note">
+        <span class="label-text font-semibold">My Note</span>
+        <span class="label-text-alt text-base-content/40">optional</span>
+      </label>
+      <textarea
+        id="note"
+        name="note"
+        class="textarea textarea-bordered w-full"
+        rows="3"
+        placeholder="What does this mean to you? Why did you highlight it?"
+      >{{ form.note or '' }}</textarea>
+    </div>
+
+    <!-- Form actions -->
+    <div class="flex gap-3 pt-2">
+      <button type="submit" class="btn btn-primary normal-case"
+              {% if not books %}disabled{% endif %}>
+        Save Highlight
+      </button>
+
+      {% if selected_book_id %}
+        <a href="{{ url_for('book_detail', book_id=selected_book_id) }}"
+           class="btn btn-ghost normal-case">Cancel</a>
+      {% else %}
+        <a href="{{ url_for('books') }}"
+           class="btn btn-ghost normal-case">Cancel</a>
+      {% endif %}
+    </div>
+
+  </form>
+
+</div>
+
+{% endblock %}

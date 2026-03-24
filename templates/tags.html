@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% block title %}Tags — Marginalia{% endblock %}
+
+{% block content %}
+
+<!-- ============================================================
+     PAGE HEADER
+============================================================ -->
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-3xl font-bold">Tags</h1>
+    <p class="text-base-content/50 text-sm mt-1">
+      {% set total_tags = namespace(n=0) %}
+      {% for item in tag_tree %}
+        {% set total_tags.n = total_tags.n + 1 + (item.children | length) %}
+      {% endfor %}
+      {{ total_tags.n }} tag{{ 's' if total_tags.n != 1 else '' }} total
+    </p>
+  </div>
+
+  <!-- Quick search within tags -->
+  <div x-data="{ q: '' }" class="w-full sm:w-auto">
+    <input
+      type="text"
+      class="input input-bordered input-sm w-full sm:w-64"
+      placeholder="Filter tags…"
+      x-model="q"
+    />
+  </div>
+</div>
+
+
+<!-- ============================================================
+     TAG TREE
+============================================================ -->
+{% if tag_tree %}
+
+  <div class="space-y-6" x-data="{ filterQ: '' }">
+
+    <!-- Filter input (connected) -->
+    <div class="mb-2">
+      <input
+        type="text"
+        class="input input-bordered input-sm w-full max-w-xs"
+        placeholder="Filter tags…"
+        x-model="filterQ"
+      />
+    </div>
+
+    {% for item in tag_tree %}
+      {% set parent = item.tag %}
+      {% set children = item.children %}
+
+      <!--
+        Show the parent block if:
+          - filter is empty, OR
+          - parent name matches, OR
+          - any child name matches
+        We handle this via Alpine template logic.
+      -->
+      <div
+        x-show="
+          filterQ.trim() === '' ||
+          {{ parent.name | tojson }}.toLowerCase().includes(filterQ.toLowerCase()) ||
+          {{ children | map(attribute='name') | list | tojson }}.some(
+            c => c.toLowerCase().includes(filterQ.toLowerCase())
+          )
+        "
+      >
+
+        <!-- Parent tag row -->
+        <div class="flex items-center gap-3 mb-2">
+          <a href="{{ url_for('tag_detail', tag_name=parent.name) }}"
+             class="text-lg font-bold hover:text-primary transition-colors">
+            🏷️ {{ parent.name }}
+          </a>
+          <span class="badge badge-primary badge-sm">
+            {{ parent.highlight_count }} highlight{{ 's' if parent.highlight_count != 1 else '' }}
+          </span>
+
+          <!-- Search shortcut -->
+          <a href="{{ url_for('search', tag=parent.name) }}"
+             class="btn btn-ghost btn-xs normal-case text-base-content/40
+                    hover:text-primary ml-auto">
+            Search →
+          </a>
+        </div>
+
+        <!-- Child tags (indented) -->
+        {% if children %}
+          <div class="ml-6 space-y-2 border-l-2 border-base-300 pl-4">
+            {% for child in children %}
+              <div class="flex items-center gap-3"
+                   x-show="
+                     filterQ.trim() === '' ||
+                     {{ child.name | tojson }}.toLowerCase().includes(filterQ.toLowerCase())
+                   ">
+
+                <a href="{{ url_for('tag_detail', tag_name=child.name) }}"
+                   class="font-medium hover:text-primary transition-colors">
+                  {{ child.name }}
+                </a>
+                <span class="badge badge-outline badge-sm">
+                  {{ child.highlight_count }} highlight{{ 's' if child.highlight_count != 1 else '' }}
+                </span>
+                <a href="{{ url_for('search', tag=child.name) }}"
+                   class="btn btn-ghost btn-xs normal-case text-base-content/40
+                          hover:text-primary ml-auto">
+                  Search →
+                </a>
+
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        <div class="divider my-2 opacity-30"></div>
+
+      </div>
+
+    {% endfor %}
+
+  </div><!-- /space-y-6 -->
+
+
+{% else %}
+<!-- ============================================================
+     EMPTY STATE
+============================================================ -->
+  <div class="text-center py-20 text-base-content/40">
+    <div class="text-6xl mb-4">🏷️</div>
+    <h3 class="text-xl font-semibold mb-2">No tags yet</h3>
+    <p class="mb-6">
+      Tags are created automatically when you add or edit a highlight.
+      Use the comma-separated tags field on any highlight to get started.
+    </p>
+    <div class="flex justify-center gap-3 flex-wrap">
+      <a href="{{ url_for('books') }}"
+         class="btn btn-primary normal-case">
+        Browse books
+      </a>
+      <a href="{{ url_for('add_highlight') }}"
+         class="btn btn-outline normal-case">
+        Add a highlight
+      </a>
+    </div>
+  </div>
+{% endif %}
+
+
+<!-- ============================================================
+     ALL TAGS FLAT LIST (shown when no tree hierarchy exists
+     but there are orphan / root tags — always visible below tree)
+============================================================ -->
+{% if tag_tree %}
+  <div class="mt-8">
+    <h2 class="text-sm font-semibold text-base-content/40 uppercase tracking-wide mb-3">
+      All Tags — Quick Navigation
+    </h2>
+    <div class="flex flex-wrap gap-2">
+      {% for item in tag_tree %}
+        <a href="{{ url_for('tag_detail', tag_name=item.tag.name) }}"
+           class="badge badge-outline hover:badge-primary transition-colors py-3 px-3">
+          {{ item.tag.name }}
+          <span class="ml-1 text-base-content/40">{{ item.tag.highlight_count }}</span>
+        </a>
+        {% for child in item.children %}
+          <a href="{{ url_for('tag_detail', tag_name=child.name) }}"
+             class="badge badge-ghost hover:badge-primary transition-colors py-3 px-3">
+            {{ child.name }}
+            <span class="ml-1 text-base-content/40">{{ child.highlight_count }}</span>
+          </a>
+        {% endfor %}
+      {% endfor %}
+    </div>
+  </div>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="night">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Marginalia{% endblock %}</title>
+
+  <!-- Tailwind CSS + DaisyUI -->
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@4.10.1/dist/full.min.css" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Alpine.js -->
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+  <style>
+    /* Smooth transitions for Alpine.js show/hide */
+    [x-cloak] { display: none !important; }
+
+    /* Mark styling for FTS5 search snippets */
+    mark {
+      background-color: oklch(var(--p));
+      color: oklch(var(--pc));
+      border-radius: 2px;
+      padding: 0 2px;
+    }
+
+    /* Highlight card text clamping */
+    .line-clamp-4 {
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Note left border accent */
+    .note-block {
+      border-left: 3px solid oklch(var(--p));
+      padding-left: 0.75rem;
+    }
+
+    /* Scrollbar styling for dark theme */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: oklch(var(--b3)); border-radius: 3px; }
+  </style>
+
+  {% block head %}{% endblock %}
+</head>
+
+<body class="min-h-screen bg-base-100 text-base-content flex flex-col">
+
+  <!-- ============================================================
+       NAVBAR
+  ============================================================ -->
+  <div class="navbar bg-base-200 shadow-md sticky top-0 z-50 px-4" x-data="{ mobileOpen: false }">
+
+    <!-- Left: Logo -->
+    <div class="navbar-start">
+      <a href="{{ url_for('index') }}"
+         class="btn btn-ghost text-xl font-bold tracking-tight normal-case">
+        📖 Marginalia
+      </a>
+    </div>
+
+    <!-- Center: Search bar (hidden on mobile, shown on md+) -->
+    <div class="navbar-center hidden md:flex flex-1 mx-4" style="max-width: 600px;">
+      <form action="{{ url_for('search') }}" method="GET" class="w-full">
+        <div class="join w-full">
+          <input
+            type="text"
+            name="q"
+            placeholder="Search highlights, notes, books…"
+            class="input input-bordered join-item input-md" style="width: 350px;"
+            value="{{ request.args.get('q', '') }}"
+          />
+          <button type="submit" class="btn btn-primary join-item btn-md">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
+                 viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z"/>
+            </svg>
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Right: Nav links (desktop) -->
+    <div class="navbar-end hidden md:flex gap-1">
+      <a href="{{ url_for('books') }}"
+         class="btn btn-ghost btn-sm normal-case">Books</a>
+      <a href="{{ url_for('tags') }}"
+         class="btn btn-ghost btn-sm normal-case">Tags</a>
+      <a href="{{ url_for('collections') }}"
+         class="btn btn-ghost btn-sm normal-case">Collections</a>
+      <a href="{{ url_for('annotated') }}"
+         class="btn btn-ghost btn-sm normal-case">Annotated</a>
+      <a href="{{ url_for('links') }}"
+         class="btn btn-ghost btn-sm normal-case">Links</a>
+      <a href="{{ url_for('import_page') }}"
+         class="btn btn-outline btn-primary btn-sm normal-case">Import</a>
+    </div>
+
+    <!-- Hamburger (mobile) -->
+    <div class="navbar-end md:hidden">
+      <button class="btn btn-ghost btn-sm" @click="mobileOpen = !mobileOpen">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none"
+             viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M4 6h16M4 12h16M4 18h16"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Mobile menu (dropdown) -->
+    <div x-show="mobileOpen" x-cloak
+         @click.away="mobileOpen = false"
+         class="absolute top-full left-0 right-0 bg-base-200 shadow-lg z-50 p-4 flex flex-col gap-2 md:hidden">
+
+      <!-- Mobile search -->
+      <form action="{{ url_for('search') }}" method="GET" class="w-full mb-2">
+        <div class="join w-full">
+          <input type="text" name="q" placeholder="Search…"
+                 class="input input-bordered join-item w-full input-sm"
+                 value="{{ request.args.get('q', '') }}" />
+          <button type="submit" class="btn btn-primary join-item btn-sm">🔍</button>
+        </div>
+      </form>
+
+      <a href="{{ url_for('books') }}"       class="btn btn-ghost btn-sm normal-case w-full justify-start">Books</a>
+      <a href="{{ url_for('tags') }}"        class="btn btn-ghost btn-sm normal-case w-full justify-start">Tags</a>
+      <a href="{{ url_for('collections') }}" class="btn btn-ghost btn-sm normal-case w-full justify-start">Collections</a>
+      <a href="{{ url_for('annotated') }}"   class="btn btn-ghost btn-sm normal-case w-full justify-start">Annotated</a>
+      <a href="{{ url_for('links') }}"       class="btn btn-ghost btn-sm normal-case w-full justify-start">Links</a>
+      <a href="{{ url_for('import_page') }}" class="btn btn-outline btn-primary btn-sm normal-case w-full">Import</a>
+    </div>
+  </div><!-- /navbar -->
+
+
+  <!-- ============================================================
+       FLASH MESSAGES
+  ============================================================ -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="container mx-auto px-4 mt-4 space-y-2 max-w-5xl">
+        {% for category, message in messages %}
+          <div x-data="{ show: true }" x-show="show" x-cloak
+               class="alert {% if category == 'error' %}alert-error{% elif category == 'warning' %}alert-warning{% elif category == 'success' %}alert-success{% else %}alert-info{% endif %} shadow">
+            <span>{{ message }}</span>
+            <button class="btn btn-ghost btn-xs ml-auto" @click="show = false">✕</button>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+
+  <!-- ============================================================
+       MAIN CONTENT
+  ============================================================ -->
+  <main class="flex-1 container mx-auto px-4 py-6 max-w-5xl">
+    {% block content %}{% endblock %}
+  </main>
+
+
+  <!-- ============================================================
+       FOOTER
+  ============================================================ -->
+  <footer class="footer footer-center p-4 bg-base-200 text-base-content/60 text-sm mt-8">
+    <p>Marginalia — Running on Raspberry Pi 🍓</p>
+  </footer>
+
+
+  <!-- ============================================================
+       GLOBAL HIGHLIGHT CARD MACROS
+       (imported by templates that need them)
+  ============================================================ -->
+  {% block scripts %}{% endblock %}
+
+</body>
+</html>

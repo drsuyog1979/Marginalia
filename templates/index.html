@@ -1,0 +1,384 @@
+{% extends "base.html" %}
+{% block title %}Marginalia — Home{% endblock %}
+
+{% block content %}
+
+<!-- ============================================================
+     HERO — large search bar
+============================================================ -->
+<section class="text-center py-10">
+  <h1 class="text-4xl font-bold tracking-tight mb-2">Your Reading, Remembered.</h1>
+  <p class="text-base-content/60 mb-6 text-lg">Search, annotate, and connect every highlight you've ever saved.</p>
+
+  <form action="{{ url_for('search') }}" method="GET" class="flex justify-center">
+    <div class="join w-full max-w-xl">
+      <input
+        type="text"
+        name="q"
+        placeholder="Search all highlights, notes, and books…"
+        class="input input-bordered join-item w-full input-lg"
+        autofocus
+      />
+      <button type="submit" class="btn btn-primary join-item btn-lg">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none"
+             viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z"/>
+        </svg>
+      </button>
+    </div>
+  </form>
+</section>
+
+
+<!-- ============================================================
+     STATS ROW
+============================================================ -->
+<section class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-10">
+
+  <div class="stat bg-base-200 rounded-box shadow">
+    <div class="stat-figure text-primary text-3xl">📚</div>
+    <div class="stat-title">Books</div>
+    <div class="stat-value text-primary">{{ stats.books }}</div>
+    <div class="stat-desc">
+      <a href="{{ url_for('books') }}" class="link link-hover">View all</a>
+    </div>
+  </div>
+
+  <div class="stat bg-base-200 rounded-box shadow">
+    <div class="stat-figure text-secondary text-3xl">🖊️</div>
+    <div class="stat-title">Highlights</div>
+    <div class="stat-value text-secondary">{{ stats.highlights }}</div>
+    <div class="stat-desc">passages saved</div>
+  </div>
+
+  <div class="stat bg-base-200 rounded-box shadow">
+    <div class="stat-figure text-accent text-3xl">💭</div>
+    <div class="stat-title">Notes</div>
+    <div class="stat-value text-accent">{{ stats.notes }}</div>
+    <div class="stat-desc">
+      <a href="{{ url_for('annotated') }}" class="link link-hover">View annotated</a>
+    </div>
+  </div>
+
+  <div class="stat bg-base-200 rounded-box shadow">
+    <div class="stat-figure text-info text-3xl">🏷️</div>
+    <div class="stat-title">Tags</div>
+    <div class="stat-value text-info">{{ stats.tags }}</div>
+    <div class="stat-desc">
+      <a href="{{ url_for('tags') }}" class="link link-hover">Browse tags</a>
+    </div>
+  </div>
+
+</section>
+
+
+<!-- ============================================================
+     DAILY HIGHLIGHT CARD
+============================================================ -->
+<section class="mb-10" id="daily-highlight-card">
+  <div class="card bg-base-200 shadow-lg border border-base-300">
+    <div class="card-body">
+
+      <!-- Header row -->
+      <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
+        <h2 class="card-title text-lg">
+          🌟 Today's Highlight
+        </h2>
+        <button
+          id="surprise-button"
+          class="btn btn-outline btn-secondary btn-sm normal-case"
+          onclick="surpriseDailyHighlight(this)"
+        >
+          ✨ Surprise Me
+        </button>
+      </div>
+
+      <!-- Empty state -->
+      <div id="daily-highlight-empty"
+           class="text-center py-8 text-base-content/50{% if daily_highlight %} hidden{% endif %}">
+        <div class="text-4xl mb-3">📭</div>
+        <p>No highlights yet.</p>
+        <a href="{{ url_for('import_page') }}" class="btn btn-primary btn-sm mt-3 normal-case">
+          Import your first book
+        </a>
+      </div>
+
+      <!-- Highlight content -->
+      <div id="daily-highlight-content"{% if not daily_highlight %} class="hidden"{% endif %}>
+        <blockquote id="daily-highlight-text"
+                    class="text-lg leading-relaxed italic border-l-4 border-primary pl-4 mb-4">{{ daily_highlight.text if daily_highlight else '' }}</blockquote>
+
+        <div class="flex items-center gap-2 flex-wrap mb-3">
+          <span id="daily-highlight-book-title" class="font-semibold">{{ daily_highlight.book_title if daily_highlight else '' }}</span>
+          <span id="daily-highlight-separator" class="text-base-content/50{% if not daily_highlight %} hidden{% endif %}">·</span>
+          <span id="daily-highlight-author" class="text-base-content/70">{{ daily_highlight.author if daily_highlight else '' }}</span>
+          <span id="daily-highlight-chapter"
+                class="text-base-content/50 text-sm{% if not daily_highlight or not daily_highlight.chapter %} hidden{% endif %}">{% if daily_highlight and daily_highlight.chapter %}· {{ daily_highlight.chapter }}{% endif %}</span>
+          <span id="daily-highlight-page"
+                class="text-base-content/50 text-sm{% if not daily_highlight or not daily_highlight.page_number %} hidden{% endif %}">{% if daily_highlight and daily_highlight.page_number %}· p.{{ daily_highlight.page_number }}{% endif %}</span>
+        </div>
+
+        <div id="daily-highlight-note-block" class="note-block mt-3{% if not daily_highlight or not daily_highlight.note %} hidden{% endif %}">
+          <p class="text-sm text-base-content/70 italic">
+            <span class="font-semibold not-italic">💭 My Note:</span>
+            <span id="daily-highlight-note">{{ daily_highlight.note if daily_highlight and daily_highlight.note else '' }}</span>
+          </p>
+        </div>
+
+        <div class="mt-4">
+          <a id="daily-highlight-book-link"
+             href="{% if daily_highlight %}{{ url_for('book_detail', book_id=daily_highlight.book_id) }}{% else %}#{% endif %}"
+             class="btn btn-ghost btn-xs normal-case text-primary">
+            View book →
+          </a>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<script>
+  async function surpriseDailyHighlight(button) {
+    const originalText = button.textContent.trim();
+    button.disabled = true;
+    button.textContent = 'Loading...';
+
+    try {
+      const resp = await fetch('{{ url_for('surprise') }}');
+      if (!resp.ok) throw new Error('No highlights found');
+      const data = await resp.json();
+
+      document.getElementById('daily-highlight-empty').classList.add('hidden');
+      document.getElementById('daily-highlight-content').classList.remove('hidden');
+
+      document.getElementById('daily-highlight-text').textContent = data.text || '';
+      document.getElementById('daily-highlight-book-title').textContent = data.book_title || '';
+      document.getElementById('daily-highlight-author').textContent = data.author || '';
+      document.getElementById('daily-highlight-book-link').href = '/books/' + (data.book_id || '');
+
+      const separator = document.getElementById('daily-highlight-separator');
+      if (data.book_title || data.author) {
+        separator.classList.remove('hidden');
+      } else {
+        separator.classList.add('hidden');
+      }
+
+      const chapter = document.getElementById('daily-highlight-chapter');
+      if (data.chapter) {
+        chapter.textContent = '· ' + data.chapter;
+        chapter.classList.remove('hidden');
+      } else {
+        chapter.textContent = '';
+        chapter.classList.add('hidden');
+      }
+
+      const page = document.getElementById('daily-highlight-page');
+      if (data.page_number) {
+        page.textContent = '· p.' + data.page_number;
+        page.classList.remove('hidden');
+      } else {
+        page.textContent = '';
+        page.classList.add('hidden');
+      }
+
+      const noteBlock = document.getElementById('daily-highlight-note-block');
+      const note = document.getElementById('daily-highlight-note');
+      if (data.note) {
+        note.textContent = data.note;
+        noteBlock.classList.remove('hidden');
+      } else {
+        note.textContent = '';
+        noteBlock.classList.add('hidden');
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      button.disabled = false;
+      button.textContent = originalText;
+    }
+  }
+</script>
+
+
+<!-- ============================================================
+     RECENTLY ADDED HIGHLIGHTS
+============================================================ -->
+<section>
+  <div class="flex items-center justify-between mb-4">
+    <h2 class="text-xl font-bold">Recently Added</h2>
+    <a href="{{ url_for('books') }}" class="btn btn-ghost btn-sm normal-case">All books →</a>
+  </div>
+
+  {% if recent %}
+    <div class="space-y-4">
+      {% for item in recent %}
+        {% set h = item.highlight %}
+        {% set tags = item.tags %}
+
+        <div class="card bg-base-200 shadow border border-base-300"
+             x-data="{
+               expanded: false,
+               editing: false,
+                note: {{ (h.note or '') | tojson | replace('"', '&quot;') }},
+               saving: false,
+               async saveNote() {
+                 this.saving = true;
+                 const resp = await fetch('/highlights/{{ h.id }}/note', {
+                   method: 'POST',
+                   headers: {'Content-Type': 'application/json'},
+                   body: JSON.stringify({ note: this.note })
+                 });
+                 const data = await resp.json();
+                 if (data.success) {
+                   this.note = data.note || '';
+                   this.editing = false;
+                 }
+                 this.saving = false;
+               }
+             }">
+          <div class="card-body p-4">
+
+            <!-- Highlight text with read-more toggle -->
+            <div>
+              <p class="leading-relaxed"
+                 :class="expanded ? '' : 'line-clamp-4'"
+                 x-text="{{ h.text | tojson }}"></p>
+              {% if h.text | length > 300 %}
+                <button class="text-xs text-primary mt-1 hover:underline"
+                        @click="expanded = !expanded"
+                        x-text="expanded ? 'Show less' : 'Read more'"></button>
+              {% endif %}
+            </div>
+
+            <!-- Book info + meta -->
+            <div class="flex flex-wrap items-center gap-2 mt-2 text-sm text-base-content/60">
+              <a href="{{ url_for('book_detail', book_id=h.book_id) }}"
+                 class="font-semibold text-base-content/80 hover:text-primary transition-colors">
+                {{ h.book_title }}
+              </a>
+              <span>·</span>
+              <span>{{ h.author }}</span>
+              {% if h.chapter %}
+                <span>· {{ h.chapter }}</span>
+              {% endif %}
+              {% if h.page_number %}
+                <span>· p.{{ h.page_number }}</span>
+              {% endif %}
+            </div>
+
+            <!-- Tags -->
+            {% if tags %}
+              <div class="flex flex-wrap gap-1 mt-2">
+                {% for tag in tags %}
+                  <a href="{{ url_for('tag_detail', tag_name=tag.name) }}"
+                     class="badge badge-outline badge-sm hover:badge-primary transition-colors">
+                    {{ tag.name }}
+                  </a>
+                {% endfor %}
+              </div>
+            {% endif %}
+
+            <!-- Note section -->
+            <div class="mt-3">
+              <!-- Existing note display -->
+              <template x-if="note && !editing">
+                <div class="note-block">
+                  <p class="text-sm italic text-base-content/70">
+                    <span class="font-semibold not-italic">💭 My Note:</span>
+                    <span x-text="note"></span>
+                  </p>
+                  <button class="btn btn-ghost btn-xs mt-1 normal-case text-xs"
+                          @click="editing = true">Edit note</button>
+                </div>
+              </template>
+
+              <!-- No note yet -->
+              <template x-if="!note && !editing">
+                <button class="btn btn-ghost btn-xs normal-case text-xs text-base-content/50"
+                        @click="editing = true">
+                  + Add note
+                </button>
+              </template>
+
+              <!-- Editing state -->
+              <template x-if="editing">
+                <div class="mt-2 space-y-2">
+                  <textarea
+                    class="textarea textarea-bordered w-full text-sm"
+                    rows="3"
+                    placeholder="What does this mean to you?"
+                    x-model="note"
+                  ></textarea>
+                  <div class="flex gap-2">
+                    <button class="btn btn-primary btn-xs normal-case"
+                            @click="saveNote()"
+                            :disabled="saving">
+                      <span x-show="!saving">Save</span>
+                      <span x-show="saving" x-cloak>
+                        <span class="loading loading-spinner loading-xs"></span>
+                      </span>
+                    </button>
+                    <button class="btn btn-ghost btn-xs normal-case"
+                            @click="editing = false">Cancel</button>
+                  </div>
+                </div>
+              </template>
+            </div>
+
+            <!-- Card footer actions -->
+            <div class="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-base-300">
+              <a href="{{ url_for('edit_highlight', highlight_id=h.id) }}"
+                 class="btn btn-ghost btn-xs normal-case">Edit</a>
+
+              <!-- Delete with confirmation -->
+              <div x-data="{ confirmDelete: false }">
+                <button class="btn btn-ghost btn-xs normal-case text-error"
+                        @click="confirmDelete = true"
+                        x-show="!confirmDelete">Delete</button>
+                <div x-show="confirmDelete" x-cloak class="flex items-center gap-2">
+                  <span class="text-xs text-error">Sure?</span>
+                  <form method="POST"
+                        action="{{ url_for('delete_highlight', highlight_id=h.id) }}"
+                        class="inline">
+                    <button type="submit" class="btn btn-error btn-xs normal-case">Yes, delete</button>
+                  </form>
+                  <button class="btn btn-ghost btn-xs normal-case"
+                          @click="confirmDelete = false">Cancel</button>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+      {% endfor %}
+    </div>
+
+    <div class="text-center mt-6">
+      <a href="{{ url_for('books') }}" class="btn btn-outline btn-primary normal-case">
+        Browse all books →
+      </a>
+    </div>
+
+  {% else %}
+    <!-- Empty state -->
+    <div class="text-center py-16 text-base-content/40">
+      <div class="text-6xl mb-4">📭</div>
+      <h3 class="text-xl font-semibold mb-2">No highlights yet</h3>
+      <p class="mb-6">Import a book or add highlights to get started.</p>
+      <div class="flex justify-center gap-3 flex-wrap">
+        <a href="{{ url_for('import_page') }}" class="btn btn-primary normal-case">
+          Import from Obsidian / KoReader
+        </a>
+        <a href="{{ url_for('add_book') }}" class="btn btn-outline normal-case">
+          Add a book manually
+        </a>
+      </div>
+    </div>
+  {% endif %}
+
+</section>
+
+{% endblock %}

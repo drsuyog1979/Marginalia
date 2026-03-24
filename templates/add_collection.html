@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}New Collection — Marginalia{% endblock %}
+
+{% block content %}
+
+<!-- Breadcrumb -->
+<div class="text-sm breadcrumbs mb-6 text-base-content/50">
+  <ul>
+    <li><a href="{{ url_for('collections') }}" class="hover:text-primary">Collections</a></li>
+    <li>New Collection</li>
+  </ul>
+</div>
+
+<div class="max-w-xl">
+
+  <h1 class="text-3xl font-bold mb-2">New Collection</h1>
+  <p class="text-base-content/50 text-sm mb-6">
+    Group books together by theme, reading list, course, or any category
+    that makes sense to you.
+  </p>
+
+  <form method="POST" action="{{ url_for('add_collection') }}"
+        class="space-y-5">
+
+    <!-- Collection name -->
+    <div class="form-control">
+      <label class="label" for="name">
+        <span class="label-text font-semibold">
+          Collection Name <span class="text-error">*</span>
+        </span>
+      </label>
+      <input
+        id="name"
+        type="text"
+        name="name"
+        class="input input-bordered w-full"
+        placeholder="e.g. Economics Reading List, Philosophy Favourites…"
+        value="{{ form.name or '' }}"
+        required
+        autofocus
+      />
+    </div>
+
+    <!-- Description -->
+    <div class="form-control">
+      <label class="label" for="description">
+        <span class="label-text font-semibold">Description</span>
+        <span class="label-text-alt text-base-content/40">optional</span>
+      </label>
+      <textarea
+        id="description"
+        name="description"
+        class="textarea textarea-bordered w-full"
+        rows="3"
+        placeholder="What is this collection about? What connects these books?"
+      >{{ form.description or '' }}</textarea>
+    </div>
+
+    <!-- Example use cases -->
+    <div class="bg-base-300 rounded-box p-4 text-sm text-base-content/50">
+      <p class="font-semibold text-base-content/60 mb-2">💡 Ideas for collections</p>
+      <ul class="space-y-1 list-disc list-inside">
+        <li>Books on a specific topic (e.g. "Institutional Economics")</li>
+        <li>A university course reading list</li>
+        <li>Books you want to revisit this year</li>
+        <li>Books recommended by a mentor or friend</li>
+        <li>Fiction vs non-fiction groupings</li>
+      </ul>
+    </div>
+
+    <!-- Form actions -->
+    <div class="flex gap-3 pt-2">
+      <button type="submit" class="btn btn-primary normal-case">
+        Create Collection
+      </button>
+      <a href="{{ url_for('collections') }}"
+         class="btn btn-ghost normal-case">
+        Cancel
+      </a>
+    </div>
+
+  </form>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block title %}Edit Highlight — Marginalia{% endblock %}
+
+{% block content %}
+
+<!-- Breadcrumb -->
+<div class="text-sm breadcrumbs mb-6 text-base-content/50">
+  <ul>
+    <li><a href="{{ url_for('books') }}" class="hover:text-primary">Books</a></li>
+    <li>
+      <a href="{{ url_for('book_detail', book_id=book.id) }}"
+         class="hover:text-primary">{{ book.title }}</a>
+    </li>
+    <li>Edit Highlight</li>
+  </ul>
+</div>
+
+<div class="max-w-2xl">
+
+  <h1 class="text-3xl font-bold mb-2">Edit Highlight</h1>
+  <p class="text-base-content/50 text-sm mb-6">
+    from <span class="font-semibold text-base-content/70">{{ book.title }}</span>
+    · {{ book.author }}
+  </p>
+
+  <form method="POST"
+        action="{{ url_for('edit_highlight', highlight_id=highlight.id) }}"
+        class="space-y-5">
+
+    <!-- Highlight text -->
+    <div class="form-control">
+      <label class="label" for="text">
+        <span class="label-text font-semibold">
+          Highlight Text <span class="text-error">*</span>
+        </span>
+      </label>
+      <textarea
+        id="text"
+        name="text"
+        class="textarea textarea-bordered w-full text-base leading-relaxed"
+        rows="6"
+        placeholder="The highlighted passage…"
+        required
+        autofocus
+      >{{ highlight.text }}</textarea>
+    </div>
+
+    <!-- Chapter + Page number -->
+    <div class="grid grid-cols-2 gap-4">
+      <div class="form-control">
+        <label class="label" for="chapter">
+          <span class="label-text font-semibold">Chapter</span>
+          <span class="label-text-alt text-base-content/40">optional</span>
+        </label>
+        <input
+          id="chapter"
+          type="text"
+          name="chapter"
+          class="input input-bordered w-full"
+          placeholder="e.g. Chapter 3 — Venice"
+          value="{{ highlight.chapter or '' }}"
+        />
+      </div>
+
+      <div class="form-control">
+        <label class="label" for="page_number">
+          <span class="label-text font-semibold">Page / Location</span>
+          <span class="label-text-alt text-base-content/40">optional</span>
+        </label>
+        <input
+          id="page_number"
+          type="number"
+          name="page_number"
+          class="input input-bordered w-full"
+          placeholder="e.g. 142"
+          min="1"
+          value="{{ highlight.page_number or '' }}"
+        />
+      </div>
+    </div>
+
+    <!-- Tags -->
+    <div class="form-control">
+      <label class="label" for="tags">
+        <span class="label-text font-semibold">Tags</span>
+        <span class="label-text-alt text-base-content/40">comma separated</span>
+      </label>
+      <input
+        id="tags"
+        type="text"
+        name="tags"
+        class="input input-bordered w-full"
+        placeholder="e.g. institutions, economics, creative-destruction"
+        value="{{ tag_string }}"
+      />
+      <label class="label">
+        <span class="label-text-alt text-base-content/40">
+          New tags will be created automatically. Remove a tag by deleting it from the list.
+        </span>
+      </label>
+    </div>
+
+    <!-- Personal note -->
+    <div class="form-control">
+      <label class="label" for="note">
+        <span class="label-text font-semibold">My Note</span>
+        <span class="label-text-alt text-base-content/40">optional</span>
+      </label>
+      <textarea
+        id="note"
+        name="note"
+        class="textarea textarea-bordered w-full"
+        rows="4"
+        placeholder="What does this mean to you? Why did you highlight it?"
+      >{{ highlight.note or '' }}</textarea>
+      <label class="label">
+        <span class="label-text-alt text-base-content/40">
+          Leave blank to remove any existing note.
+        </span>
+      </label>
+    </div>
+
+    <!-- Metadata info (read-only) -->
+    <div class="bg-base-300 rounded-box p-4 text-xs text-base-content/40 space-y-1">
+      <p>
+        <span class="font-semibold">Created:</span>
+        {{ highlight.created_at[:16] if highlight.created_at else '—' }}
+      </p>
+      <p>
+        <span class="font-semibold">Last seen:</span>
+        {{ highlight.last_seen_at[:16] if highlight.last_seen_at else 'Never' }}
+      </p>
+      <p>
+        <span class="font-semibold">Highlight ID:</span> #{{ highlight.id }}
+      </p>
+    </div>
+
+    <!-- Danger zone -->
+    <div class="divider text-base-content/30 text-xs">Danger Zone</div>
+
+    <div class="rounded-box border border-error/30 bg-error/5 p-4"
+         x-data="{ confirmDelete: false }">
+      <div class="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <p class="font-semibold text-error text-sm">Delete this highlight</p>
+          <p class="text-xs text-base-content/50 mt-0.5">
+            Permanently removes this highlight, its note, tags, and all cross-links.
+            This cannot be undone.
+          </p>
+        </div>
+
+        <button type="button"
+                class="btn btn-error btn-sm normal-case"
+                x-show="!confirmDelete"
+                @click="confirmDelete = true">
+          Delete Highlight
+        </button>
+
+        <div x-show="confirmDelete" x-cloak class="flex items-center gap-2 flex-wrap">
+          <span class="text-sm text-error font-semibold">Are you sure?</span>
+          <form method="POST"
+                action="{{ url_for('delete_highlight', highlight_id=highlight.id) }}"
+                class="inline">
+            <button type="submit" class="btn btn-error btn-sm normal-case">
+              Yes, delete
+            </button>
+          </form>
+          <button type="button"
+                  class="btn btn-ghost btn-sm normal-case"
+                  @click="confirmDelete = false">
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Form actions -->
+    <div class="flex gap-3 pt-2">
+      <button type="submit" class="btn btn-primary normal-case">
+        Save Changes
+      </button>
+      <a href="{{ url_for('book_detail', book_id=book.id) }}"
+         class="btn btn-ghost normal-case">
+        Cancel
+      </a>
+    </div>
+
+  </form>
+
+</div>
+
+{% endblock %}

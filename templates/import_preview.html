@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+{% block title %}Import Preview — Marginalia{% endblock %}
+
+{% block content %}
+
+<!-- Breadcrumb -->
+<div class="text-sm breadcrumbs mb-6 text-base-content/50">
+  <ul>
+    <li><a href="{{ url_for('import_page') }}" class="hover:text-primary">Import</a></li>
+    <li>Preview</li>
+  </ul>
+</div>
+
+
+<!-- ============================================================
+     PAGE HEADER
+============================================================ -->
+<div class="mb-6">
+  <h1 class="text-3xl font-bold mb-2">Import Preview</h1>
+  <p class="text-base-content/50">
+    Review what will be imported before saving to your library.
+    Nothing has been saved yet.
+  </p>
+</div>
+
+
+<!-- ============================================================
+     SUMMARY BAR
+============================================================ -->
+{% set total_highlights = namespace(n=0) %}
+{% set total_notes = namespace(n=0) %}
+{% for book in books %}
+  {% set total_highlights.n = total_highlights.n + (book.highlights | length) %}
+  {% for h in book.highlights %}
+    {% if h.note %}
+      {% set total_notes.n = total_notes.n + 1 %}
+    {% endif %}
+  {% endfor %}
+{% endfor %}
+
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
+
+  <div class="stat bg-base-200 rounded-box shadow border border-base-300">
+    <div class="stat-figure text-primary text-2xl">📚</div>
+    <div class="stat-title text-xs">Books</div>
+    <div class="stat-value text-primary text-2xl">{{ books | length }}</div>
+  </div>
+
+  <div class="stat bg-base-200 rounded-box shadow border border-base-300">
+    <div class="stat-figure text-secondary text-2xl">🖊️</div>
+    <div class="stat-title text-xs">Highlights</div>
+    <div class="stat-value text-secondary text-2xl">{{ total_highlights.n }}</div>
+  </div>
+
+  <div class="stat bg-base-200 rounded-box shadow border border-base-300">
+    <div class="stat-figure text-accent text-2xl">💭</div>
+    <div class="stat-title text-xs">Notes</div>
+    <div class="stat-value text-accent text-2xl">{{ total_notes.n }}</div>
+  </div>
+
+  <div class="stat bg-base-200 rounded-box shadow border border-base-300">
+    <div class="stat-figure text-info text-2xl">
+      {% if source == 'obsidian' %}📝{% else %}📱{% endif %}
+    </div>
+    <div class="stat-title text-xs">Source</div>
+    <div class="stat-value text-info text-lg">
+      {% if source == 'obsidian' %}Obsidian{% else %}KoReader{% endif %}
+    </div>
+  </div>
+
+</div>
+
+
+<!-- ============================================================
+     PER-BOOK PREVIEW
+============================================================ -->
+{% if books %}
+  <div class="space-y-8 mb-8">
+    {% for book in books %}
+
+      <div class="card bg-base-200 shadow border border-base-300">
+        <div class="card-body">
+
+          <!-- Book header -->
+          <div class="flex flex-col sm:flex-row gap-4 items-start">
+
+            <!-- Cover thumbnail -->
+            {% if book.cover_url %}
+              <img src="{{ book.cover_url }}"
+                   alt="Cover"
+                   class="w-16 rounded shadow flex-shrink-0"
+                   onerror="this.style.display='none'" />
+            {% else %}
+              <div class="w-16 h-22 bg-base-300 rounded shadow flex items-center
+                          justify-center text-3xl flex-shrink-0">
+                📖
+              </div>
+            {% endif %}
+
+            <!-- Meta -->
+            <div class="flex-1 min-w-0">
+              <h2 class="text-xl font-bold leading-tight">{{ book.title }}</h2>
+              <p class="text-base-content/60 mt-0.5">{{ book.author }}</p>
+
+              <div class="flex flex-wrap gap-2 mt-2">
+                {% if book.genre %}
+                  <span class="badge badge-outline badge-sm">{{ book.genre }}</span>
+                {% endif %}
+                {% if book.category %}
+                  <span class="badge badge-outline badge-sm">{{ book.category }}</span>
+                {% endif %}
+              </div>
+
+              <!-- Highlight + note counts for this book -->
+              <div class="flex gap-4 mt-3 text-sm text-base-content/60">
+                <span>
+                  🖊️ <strong class="text-base-content">{{ book.highlights | length }}</strong>
+                  highlight{{ 's' if book.highlights | length != 1 else '' }}
+                </span>
+                {% set book_notes = namespace(n=0) %}
+                {% for h in book.highlights %}
+                  {% if h.note %}{% set book_notes.n = book_notes.n + 1 %}{% endif %}
+                {% endfor %}
+                {% if book_notes.n > 0 %}
+                  <span>
+                    💭 <strong class="text-base-content">{{ book_notes.n }}</strong>
+                    note{{ 's' if book_notes.n != 1 else '' }}
+                  </span>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+
+          <!-- Divider -->
+          <div class="divider my-3 opacity-40"></div>
+
+          <!-- Sample highlights (first 3) -->
+          <div>
+            <p class="text-xs font-semibold text-base-content/40 uppercase
+                       tracking-wide mb-3">
+              Sample Highlights (first {{ [book.highlights | length, 3] | min }} of
+              {{ book.highlights | length }})
+            </p>
+
+            <div class="space-y-3">
+              {% for h in book.highlights[:3] %}
+                <div class="bg-base-300 rounded-box p-3">
+
+                  <!-- Highlight text -->
+                  <p class="text-sm leading-relaxed text-base-content/80 italic">
+                    "{{ h.text[:400] }}{% if h.text | length > 400 %}…{% endif %}"
+                  </p>
+
+                  <!-- Meta line -->
+                  <div class="flex flex-wrap gap-3 mt-2 text-xs text-base-content/40">
+                    {% if h.chapter %}
+                      <span>📖 {{ h.chapter }}</span>
+                    {% endif %}
+                    {% if h.page_number %}
+                      <span>p.{{ h.page_number }}</span>
+                    {% endif %}
+                    {% if h.note %}
+                      <span class="text-accent">💭 Has note</span>
+                    {% endif %}
+                  </div>
+
+                  <!-- Note preview -->
+                  {% if h.note %}
+                    <div class="note-block mt-2">
+                      <p class="text-xs italic text-base-content/60">
+                        <span class="font-semibold not-italic">Note:</span>
+                        {{ h.note[:200] }}{% if h.note | length > 200 %}…{% endif %}
+                      </p>
+                    </div>
+                  {% endif %}
+
+                </div>
+              {% endfor %}
+            </div>
+
+            {% if book.highlights | length > 3 %}
+              <p class="text-xs text-base-content/40 mt-2 italic">
+                … and {{ book.highlights | length - 3 }} more highlight{{ 's' if (book.highlights | length - 3) != 1 else '' }} not shown in preview.
+              </p>
+            {% endif %}
+          </div>
+
+        </div>
+      </div>
+
+    {% endfor %}
+  </div>
+
+
+  <!-- ============================================================
+       DUPLICATE DETECTION NOTICE
+  ============================================================ -->
+  <div class="alert alert-info shadow mb-6">
+    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 flex-shrink-0" fill="none"
+         viewBox="0 0 24 24" stroke="currentColor">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20 10 10 0 000-20z"/>
+    </svg>
+    <div class="text-sm">
+      <p class="font-semibold">Duplicate detection is active</p>
+      <p>
+        If any of these books or highlights already exist in your library
+        (matched by book title + highlight text, case-insensitive),
+        they will be skipped automatically. No duplicates will be created.
+      </p>
+    </div>
+  </div>
+
+
+  <!-- ============================================================
+       CONFIRM / CANCEL ACTIONS
+  ============================================================ -->
+  <div class="flex flex-wrap gap-4 items-center">
+
+    <form method="POST" action="{{ url_for('import_confirm') }}" class="inline">
+      <button type="submit" class="btn btn-primary btn-lg normal-case">
+        ✅ Confirm Import
+        <span class="badge badge-primary-content ml-2">
+          {{ total_highlights.n }} highlight{{ 's' if total_highlights.n != 1 else '' }}
+        </span>
+      </button>
+    </form>
+
+    <a href="{{ url_for('import_page') }}"
+       class="btn btn-ghost btn-lg normal-case">
+      ✕ Cancel — Upload a Different File
+    </a>
+
+  </div>
+
+
+{% else %}
+<!-- ============================================================
+     EMPTY PARSE RESULT
+============================================================ -->
+  <div class="text-center py-16 text-base-content/40">
+    <div class="text-6xl mb-4">🤔</div>
+    <h3 class="text-xl font-semibold mb-2">Nothing was parsed</h3>
+    <p class="mb-6">
+      The file was uploaded successfully but no highlights could be extracted.
+      Please check that your file matches the expected format.
+    </p>
+    <a href="{{ url_for('import_page') }}"
+       class="btn btn-primary normal-case">
+      ← Try a different file
+    </a>
+  </div>
+{% endif %}
+
+{% endblock %}

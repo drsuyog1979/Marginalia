@@ -1,0 +1,385 @@
+{% extends "base.html" %}
+{% block title %}{{ collection.name }} — Marginalia{% endblock %}
+
+{% block content %}
+
+<!-- Breadcrumb -->
+<div class="text-sm breadcrumbs mb-6 text-base-content/50">
+  <ul>
+    <li><a href="{{ url_for('collections') }}" class="hover:text-primary">Collections</a></li>
+    <li>{{ collection.name }}</li>
+  </ul>
+</div>
+
+
+<!-- ============================================================
+     COLLECTION HEADER
+============================================================ -->
+<div class="flex flex-wrap items-start justify-between gap-4 mb-8">
+  <div>
+    <h1 class="text-3xl font-bold flex items-center gap-2">
+      📂 {{ collection.name }}
+    </h1>
+    {% if collection.description %}
+      <p class="text-base-content/60 mt-2 max-w-2xl">{{ collection.description }}</p>
+    {% endif %}
+    <p class="text-base-content/40 text-sm mt-2">
+      {{ books | length }} book{{ 's' if books | length != 1 else '' }} ·
+      {{ highlights | length }} highlight{{ 's' if highlights | length != 1 else '' }} total
+    </p>
+  </div>
+
+  <!-- Delete collection -->
+  <div x-data="{ confirmDelete: false }">
+    <button class="btn btn-ghost btn-sm normal-case text-error"
+            x-show="!confirmDelete"
+            @click="confirmDelete = true">
+      Delete Collection
+    </button>
+    <div x-show="confirmDelete" x-cloak
+         class="flex items-center gap-2 flex-wrap">
+      <span class="text-sm text-error font-semibold">Delete collection?</span>
+      <span class="text-xs text-base-content/40">(books are kept)</span>
+      <form method="POST"
+            action="{{ url_for('delete_collection', collection_id=collection.id) }}"
+            class="inline">
+        <button type="submit" class="btn btn-error btn-sm normal-case">
+          Yes, delete
+        </button>
+      </form>
+      <button class="btn btn-ghost btn-sm normal-case"
+              @click="confirmDelete = false">Cancel</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ============================================================
+     BOOKS IN THIS COLLECTION
+============================================================ -->
+<section class="mb-10">
+  <h2 class="text-xl font-bold mb-4">Books in this Collection</h2>
+
+  {% if books %}
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
+      {% for book in books %}
+        <div class="card bg-base-200 border border-base-300 shadow-sm"
+             x-data="{ confirmRemove: false }">
+          <div class="card-body p-4">
+
+            <div class="flex gap-3">
+              <!-- Cover -->
+              {% if book.cover_url %}
+                <a href="{{ url_for('book_detail', book_id=book.id) }}"
+                   class="flex-shrink-0">
+                  <img src="{{ book.cover_url }}"
+                       alt="Cover"
+                       class="w-12 h-16 object-cover rounded shadow"
+                       onerror="this.style.display='none'" />
+                </a>
+              {% else %}
+                <div class="w-12 h-16 bg-base-300 rounded shadow flex items-center
+                            justify-center text-xl flex-shrink-0">
+                  📖
+                </div>
+              {% endif %}
+
+              <div class="flex-1 min-w-0">
+                <a href="{{ url_for('book_detail', book_id=book.id) }}"
+                   class="font-semibold text-sm leading-snug hover:text-primary
+                          transition-colors line-clamp-2 block">
+                  {{ book.title }}
+                </a>
+                <p class="text-xs text-base-content/50 mt-0.5 truncate">
+                  {{ book.author }}
+                </p>
+                <p class="text-xs text-base-content/40 mt-1">
+                  {{ book.highlight_count }} highlight{{ 's' if book.highlight_count != 1 else '' }}
+                </p>
+              </div>
+            </div>
+
+            <!-- Remove from collection -->
+            <div class="mt-3 pt-2 border-t border-base-300">
+              <button class="btn btn-ghost btn-xs normal-case text-error"
+                      x-show="!confirmRemove"
+                      @click="confirmRemove = true">
+                Remove from collection
+              </button>
+              <div x-show="confirmRemove" x-cloak class="flex items-center gap-1 flex-wrap">
+                <span class="text-xs text-error">Remove this book?</span>
+                <form method="POST"
+                      action="{{ url_for('collection_remove_book',
+                                        collection_id=collection.id,
+                                        book_id=book.id) }}"
+                      class="inline">
+                  <button type="submit" class="btn btn-error btn-xs normal-case">
+                    Yes
+                  </button>
+                </form>
+                <button class="btn btn-ghost btn-xs normal-case"
+                        @click="confirmRemove = false">Cancel</button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="alert alert-info mb-4">
+      <span>No books in this collection yet. Add some below.</span>
+    </div>
+  {% endif %}
+
+  <!-- Add book to collection -->
+  {% if books_not_in %}
+    <div class="bg-base-200 rounded-box border border-base-300 p-4"
+         x-data="{ open: false }">
+      <button class="btn btn-outline btn-sm normal-case"
+              @click="open = !open">
+        + Add a Book to this Collection
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 ml-1" fill="none"
+             viewBox="0 0 24 24" stroke="currentColor"
+             :class="open ? 'rotate-180' : ''"
+             style="transition: transform 0.2s">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M19 9l-7 7-7-7"/>
+        </svg>
+      </button>
+
+      <div x-show="open" x-cloak class="mt-4">
+        <form method="POST"
+              action="{{ url_for('collection_add_book', collection_id=collection.id) }}"
+              class="flex gap-2 flex-wrap items-end">
+
+          <div class="form-control flex-1 min-w-48">
+            <label class="label label-text text-xs font-semibold">Select a book</label>
+            <select name="book_id" class="select select-bordered select-sm w-full" required>
+              <option value="" disabled selected>— Choose a book —</option>
+              {% for book in books_not_in %}
+                <option value="{{ book.id }}">
+                  {{ book.title }} — {{ book.author }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-sm normal-case">
+            Add to Collection
+          </button>
+        </form>
+      </div>
+    </div>
+  {% elif not books %}
+    <div class="text-center py-6 text-base-content/40">
+      <p class="text-sm">No books available to add.</p>
+      <a href="{{ url_for('add_book') }}"
+         class="btn btn-ghost btn-sm normal-case mt-2">
+        + Add a book first
+      </a>
+    </div>
+  {% else %}
+    <p class="text-sm text-base-content/40 italic mt-2">
+      All your books are already in this collection.
+    </p>
+  {% endif %}
+
+</section>
+
+
+<!-- ============================================================
+     ALL HIGHLIGHTS FROM COLLECTION (grouped by book)
+============================================================ -->
+{% if highlights %}
+  <section>
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-xl font-bold">All Highlights</h2>
+      <span class="text-sm text-base-content/50">
+        {{ highlights | length }} total across {{ books | length }}
+        book{{ 's' if books | length != 1 else '' }}
+      </span>
+    </div>
+
+    {% set current_book_id = namespace(val=-1) %}
+
+    <div class="space-y-4">
+      {% for item in highlights %}
+        {% set h = item.highlight %}
+        {% set tags = item.tags %}
+
+        <!-- Book group header -->
+        {% if h.book_id != current_book_id.val %}
+          {% set current_book_id.val = h.book_id %}
+          {% if not loop.first %}
+            <div class="divider opacity-30 my-2"></div>
+          {% endif %}
+          <div class="flex items-center gap-2 mb-1 mt-4">
+            <a href="{{ url_for('book_detail', book_id=h.book_id) }}"
+               class="font-bold text-base hover:text-primary transition-colors">
+              {{ h.book_title }}
+            </a>
+            <span class="text-base-content/40 text-sm">· {{ h.author }}</span>
+          </div>
+        {% endif %}
+
+        <!-- Highlight card -->
+        <div class="card bg-base-200 shadow border border-base-300"
+             id="highlight-{{ h.id }}"
+             x-data="{
+               expanded: false,
+               editing: false,
+               note: {{ (h.note or '') | tojson | replace('"', '&quot;') }},
+               saving: false,
+
+               async saveNote() {
+                 this.saving = true;
+                 const resp = await fetch('/highlights/{{ h.id }}/note', {
+                   method: 'POST',
+                   headers: { 'Content-Type': 'application/json' },
+                   body: JSON.stringify({ note: this.note })
+                 });
+                 const data = await resp.json();
+                 if (data.success) {
+                   this.note = data.note || '';
+                   this.editing = false;
+                 }
+                 this.saving = false;
+               }
+             }">
+
+          <div class="card-body p-4">
+
+            <!-- Highlight text -->
+            <div>
+              <p class="leading-relaxed"
+                 :class="expanded ? '' : 'line-clamp-4'">
+                {{ h.text }}
+              </p>
+              {% if h.text | length > 300 %}
+                <button class="text-xs text-primary mt-1 hover:underline"
+                        @click="expanded = !expanded"
+                        x-text="expanded ? 'Show less' : 'Read more'">
+                </button>
+              {% endif %}
+            </div>
+
+            <!-- Chapter / page -->
+            {% if h.chapter or h.page_number %}
+              <p class="text-xs text-base-content/50 mt-1">
+                {% if h.chapter %}{{ h.chapter }}{% endif %}
+                {% if h.chapter and h.page_number %} · {% endif %}
+                {% if h.page_number %}p.{{ h.page_number }}{% endif %}
+              </p>
+            {% endif %}
+
+            <!-- Tags -->
+            {% if tags %}
+              <div class="flex flex-wrap gap-1 mt-2">
+                {% for tag in tags %}
+                  <a href="{{ url_for('tag_detail', tag_name=tag.name) }}"
+                     class="badge badge-outline badge-sm hover:badge-primary
+                            transition-colors">
+                    {{ tag.name }}
+                  </a>
+                {% endfor %}
+              </div>
+            {% endif %}
+
+            <!-- Note section -->
+            <div class="mt-3">
+              <template x-if="note && !editing">
+                <div class="note-block">
+                  <p class="text-sm italic text-base-content/70">
+                    <span class="font-semibold not-italic">💭 My Note:</span>
+                    <span x-text="note"></span>
+                  </p>
+                  <button class="btn btn-ghost btn-xs mt-1 normal-case text-xs"
+                          @click="editing = true">Edit note</button>
+                </div>
+              </template>
+
+              <template x-if="!note && !editing">
+                <button class="btn btn-ghost btn-xs normal-case text-xs text-base-content/50"
+                        @click="editing = true">
+                  + Add note
+                </button>
+              </template>
+
+              <template x-if="editing">
+                <div class="mt-2 space-y-2">
+                  <textarea
+                    class="textarea textarea-bordered w-full text-sm"
+                    rows="3"
+                    placeholder="What does this mean to you?"
+                    x-model="note"
+                  ></textarea>
+                  <div class="flex gap-2">
+                    <button class="btn btn-primary btn-xs normal-case"
+                            @click="saveNote()"
+                            :disabled="saving">
+                      <span x-show="!saving">Save</span>
+                      <span x-show="saving" x-cloak>
+                        <span class="loading loading-spinner loading-xs"></span>
+                      </span>
+                    </button>
+                    <button class="btn btn-ghost btn-xs normal-case"
+                            @click="editing = false">Cancel</button>
+                  </div>
+                </div>
+              </template>
+            </div>
+
+            <!-- Card footer -->
+            <div class="flex flex-wrap items-center gap-2 mt-3 pt-3
+                        border-t border-base-300">
+              <a href="{{ url_for('book_detail', book_id=h.book_id) }}#highlight-{{ h.id }}"
+                 class="btn btn-ghost btn-xs normal-case">
+                View in book
+              </a>
+              <a href="{{ url_for('edit_highlight', highlight_id=h.id) }}"
+                 class="btn btn-ghost btn-xs normal-case">
+                Edit
+              </a>
+
+              <div x-data="{ confirmDelete: false }">
+                <button class="btn btn-ghost btn-xs normal-case text-error"
+                        x-show="!confirmDelete"
+                        @click="confirmDelete = true">Delete</button>
+                <div x-show="confirmDelete" x-cloak class="flex items-center gap-1">
+                  <span class="text-xs text-error">Sure?</span>
+                  <form method="POST"
+                        action="{{ url_for('delete_highlight', highlight_id=h.id) }}"
+                        class="inline">
+                    <button type="submit"
+                            class="btn btn-error btn-xs normal-case">Yes</button>
+                  </form>
+                  <button class="btn btn-ghost btn-xs normal-case"
+                          @click="confirmDelete = false">Cancel</button>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div><!-- /highlight card -->
+
+      {% endfor %}
+    </div>
+  </section>
+
+{% elif books %}
+  <!-- Books exist but no highlights yet -->
+  <div class="text-center py-12 text-base-content/40">
+    <div class="text-5xl mb-3">🖊️</div>
+    <h3 class="text-lg font-semibold mb-2">No highlights yet</h3>
+    <p class="text-sm mb-4">
+      The books in this collection don't have any highlights saved yet.
+    </p>
+    <a href="{{ url_for('import_page') }}"
+       class="btn btn-outline btn-sm normal-case">
+      Import highlights
+    </a>
+  </div>
+{% endif %}
+
+{% endblock %}
